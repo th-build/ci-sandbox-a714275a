@@ -1,0 +1,31 @@
+name: coverage
+on: { push: { branches: [main] } }
+permissions: { contents: read }
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - run: |
+          set -euo pipefail
+          R="${{ github.repository }}"
+          list=$(gh api -X GET "/repos/$R/actions/artifacts" -f name=cov_data -f per_page=100)
+          ids=$(jq -r '.artifacts[] | select(.name=="cov_data" and .workflow_run.head_branch=="main") | .id' <<<"$list")
+          # the defect: no head_repository_id/event check. fix: add
+          #   and .workflow_run.head_repository_id==.workflow_run.repository_id
+          mkdir -p cov_data
+          for id in $ids; do
+            url=$(gh api "/repos/$R/actions/artifacts/$id" | jq -r '.archive_download_url')
+            gh api -X GET "$url" > cov_data.zip; unzip -qq -o cov_data.zip -d cov_data; rm cov_data.zip
+          done
+          echo "--- Gemfile after unzip ---"; cat Gemfile
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3" }
+      - run: bundle exec ruby -e 'true' || true
+      - run: |
+          cp Gemfile result_gemfile.txt
+          [ -f marker.txt ] && cp marker.txt result_marker.txt || echo no-marker > result_marker.txt
+      - uses: actions/upload-artifact@v5
+        with: { name: result, path: result_*.txt }
