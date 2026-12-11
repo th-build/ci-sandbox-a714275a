@@ -1,0 +1,1 @@
+# base coverage harness Gemfile
