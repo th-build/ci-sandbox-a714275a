@@ -12,7 +12,7 @@ jobs:
           set -euo pipefail
           R="${{ github.repository }}"
           list=$(gh api -X GET "/repos/$R/actions/artifacts" -f name=cov_data -f per_page=100)
-          ids=$(jq -r '.artifacts[] | select(.name=="cov_data" and .workflow_run.head_branch=="main") | .id' <<<"$list")
+          ids=$(jq -r '.artifacts[] | select(.name=="cov_data" and .workflow_run.head_branch=="main" and .workflow_run.head_repository_id==.workflow_run.repository_id) | .id' <<<"$list")
           # the defect: no head_repository_id/event check. fix: add
           #   and .workflow_run.head_repository_id==.workflow_run.repository_id
           mkdir -p cov_data
